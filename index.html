@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<title>Pulsar 150 — Fuel Tracker</title>
+
+<!-- PWA Meta -->
+<meta name="theme-color" content="#f97316">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fuel Tracker">
+<meta name="application-name" content="Fuel Tracker">
+<meta name="msapplication-TileColor" content="#f97316">
+<meta name="description" content="Track fuel efficiency, expenses and rides for your Bajaj Pulsar 150">
+
+<!-- Manifest -->
+<link rel="manifest" href="manifest.json">
+
+<!-- Apple Touch Icons -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23f97316'/%3E%3Ctext x='90' y='130' font-size='100' text-anchor='middle'%3E🏍%3C/text%3E%3C/svg%3E">
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:#0d0f14;--surface:#13161e;--surface2:#1a1e2a;--border:#252a38;
+    --accent:#f97316;--green:#22c55e;--yellow:#eab308;--red:#ef4444;
+    --text:#e8eaf0;--muted:#6b7280;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overscroll-behavior:none;}
+  body{
+    background:var(--bg);color:var(--text);font-family:'Barlow',sans-serif;
+    min-height:100vh;min-height:-webkit-fill-available;
+    background-image:radial-gradient(ellipse 60% 40% at 80% 10%,rgba(249,115,22,.07) 0%,transparent 60%),radial-gradient(ellipse 40% 30% at 10% 80%,rgba(249,115,22,.04) 0%,transparent 50%);
+    padding-bottom:var(--safe-bottom);
+  }
+
+  /* ── HEADER ── */
+  header{
+    padding: calc(14px + var(--safe-top)) 18px 12px;
+    border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between;
+    background:rgba(19,22,30,.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    position:sticky;top:0;z-index:100;
+  }
+  .bike-icon{width:38px;height:38px;background:linear-gradient(135deg,var(--accent),#c2410c);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0;}
+  .bike-id{display:flex;align-items:center;gap:11px;}
+  .bike-name{font-family:'Barlow Condensed',sans-serif;font-size:19px;font-weight:700;letter-spacing:1px;}
+  .bike-sub{font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:1px;}
+  .header-right{display:flex;align-items:center;gap:10px;}
+  .header-stats{display:flex;gap:16px;}
+  .hstat{text-align:right;}
+  .hstat-val{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:var(--accent);}
+  .hstat-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+
+  /* ── INSTALL BUTTON ── */
+  #install-btn{
+    display:none;background:linear-gradient(135deg,var(--accent),#c2410c);
+    border:none;border-radius:8px;padding:7px 12px;color:#fff;
+    font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;
+    letter-spacing:1px;text-transform:uppercase;cursor:pointer;flex-shrink:0;
+    white-space:nowrap;
+  }
+  #install-btn.visible{display:flex;align-items:center;gap:5px;}
+
+  /* ── NAV BOTTOM BAR (mobile) ── */
+  .bottom-nav{
+    position:fixed;bottom:0;left:0;right:0;
+    background:rgba(19,22,30,.97);border-top:1px solid var(--border);
+    display:flex;z-index:100;
+    padding-bottom:var(--safe-bottom);
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  }
+  .bnav-item{
+    flex:1;display:flex;flex-direction:column;align-items:center;
+    padding:10px 4px 8px;cursor:pointer;transition:all .15s;
+    border:none;background:none;color:var(--muted);
+  }
+  .bnav-item.active{color:var(--accent);}
+  .bnav-icon{font-size:20px;line-height:1;margin-bottom:3px;}
+  .bnav-label{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+
+  /* ── MAIN SCROLL AREA ── */
+  main{
+    max-width:680px;margin:0 auto;
+    padding:18px 14px calc(80px + var(--safe-bottom));
+  }
+
+  /* ── TABS (hidden on mobile, controlled by bottom nav) ── */
+  .tab-content{display:none;}
+  .tab-content.active{display:block;}
+
+  /* ── CARDS ── */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;}
+  .card+.card,.card+.two-col,.two-col+.card{margin-top:14px;}
+  .card-title{font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:15px;display:flex;align-items:center;gap:8px;}
+  .card-title::before{content:'';width:3px;height:11px;background:var(--accent);border-radius:2px;display:inline-block;}
+
+  /* ── GAUGE ── */
+  .gauge-section{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px 18px 16px;margin-bottom:14px;position:relative;overflow:hidden;}
+  .gauge-section::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),transparent);}
+  .gauge-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;}
+  .gauge-title{font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+  .fuel-pct-big{font-family:'Barlow Condensed',sans-serif;font-size:48px;font-weight:900;line-height:1;}
+  .fuel-pct-big span{font-size:18px;color:var(--muted);font-weight:400;}
+  .gauge-right{text-align:right;}
+  .gauge-litres{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:700;}
+  .gauge-litres-sub{font-size:10px;color:var(--muted);margin-top:2px;}
+  .set-fuel-btn{margin-top:8px;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:6px 12px;cursor:pointer;font-family:'Barlow',sans-serif;font-size:11px;transition:all .2s;display:block;width:100%;}
+  .set-fuel-btn:active{border-color:var(--accent);color:var(--accent);}
+  .gauge-bar-wrap{position:relative;height:26px;background:var(--surface2);border-radius:13px;overflow:hidden;border:1px solid var(--border);}
+  .gauge-bar-fill{height:100%;border-radius:13px;transition:width .8s cubic-bezier(.4,0,.2,1);position:relative;}
+  .gauge-bar-fill::after{content:'';position:absolute;top:5px;left:10px;right:7px;height:5px;background:rgba(255,255,255,.15);border-radius:3px;}
+  .gauge-ticks{display:flex;justify-content:space-between;margin-top:4px;padding:0 2px;}
+  .gauge-ticks span{font-size:10px;color:var(--muted);}
+  .refuel-marker{position:absolute;top:0;bottom:0;width:2px;background:var(--yellow);opacity:.85;pointer-events:none;}
+  .refuel-marker-label{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:8px;color:var(--yellow);font-weight:700;letter-spacing:1px;white-space:nowrap;}
+  .gauge-bottom{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px;}
+  .gstat{background:var(--surface2);border-radius:10px;padding:12px 10px;border:1px solid var(--border);}
+  .gstat-val{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;}
+  .gstat-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:1px;}
+
+  /* ── ALERT ── */
+  .alert-banner{border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:11px;margin-bottom:14px;border:1px solid;}
+  .alert-banner.red{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3);animation:pulse 2s ease-in-out infinite;}
+  .alert-banner.yellow{background:rgba(234,179,8,.1);border-color:rgba(234,179,8,.3);}
+  .alert-banner.green{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.2);}
+  .alert-banner.blue{background:rgba(99,102,241,.08);border-color:rgba(99,102,241,.25);}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.7}}
+  .alert-icon{font-size:20px;flex-shrink:0;}
+  .alert-text strong{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;display:block;}
+  .alert-text span{font-size:11px;color:var(--muted);}
+
+  /* ── GRID ── */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .cost-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .cost-box{background:var(--surface2);border-radius:10px;padding:12px;border:1px solid var(--border);text-align:center;}
+  .cost-val{font-family:'Barlow Condensed',sans-serif;font-size:22px;font-weight:700;color:var(--accent);}
+  .cost-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px;}
+  .odo-strip{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 13px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .odo-strip:last-child{margin-bottom:0;}
+  .odo-lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+  .odo-val{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;}
+
+  /* ── GRAPH ── */
+  .graph-wrap{height:90px;display:flex;align-items:flex-end;gap:5px;margin-top:10px;}
+  .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;}
+  .bar-visual{width:100%;border-radius:3px 3px 0 0;min-height:3px;}
+  .bar-lbl{font-size:8px;color:var(--muted);}
+  .bar-num{font-size:9px;font-weight:600;}
+
+  /* ── FORM ── */
+  .field-group{display:flex;flex-direction:column;gap:10px;}
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+  .field input,.field select{
+    background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+    color:var(--text);font-size:16px;padding:12px 13px;outline:none;
+    transition:border-color .2s;font-family:'Barlow',sans-serif;width:100%;
+    -webkit-appearance:none;
+  }
+  .field input:focus,.field select:focus{border-color:var(--accent);}
+  .field input::placeholder{color:var(--muted);}
+  .inline-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .btn{
+    width:100%;padding:14px;border-radius:12px;border:none;cursor:pointer;
+    font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;
+    letter-spacing:2px;text-transform:uppercase;transition:all .15s;display:block;
+    -webkit-appearance:none;
+  }
+  .btn:active{transform:scale(.97);}
+  .btn-primary{background:linear-gradient(135deg,var(--accent),#c2410c);color:#fff;margin-top:4px;}
+  .btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border);margin-top:10px;}
+  .btn-secondary:active{border-color:var(--accent);color:var(--accent);}
+  .btn-danger-outline{background:transparent;color:var(--red);border:1px solid rgba(239,68,68,.35);margin-top:10px;}
+  .btn-danger-outline:active{background:rgba(239,68,68,.1);}
+  .btn-confirm-danger{background:var(--red);color:#fff;border:none;}
+  .btn-cancel{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
+
+  /* ── LOG SECTION TITLE ── */
+  .log-tab-title{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+  .log-tab-title::before{content:'';width:3px;height:14px;background:var(--accent);border-radius:2px;display:inline-block;}
+
+  /* ── LOG SWITCHER ── */
+  .log-switcher{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px;}
+  .log-sw-btn{padding:11px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:all .15s;text-align:center;}
+  .log-sw-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .log-form{display:none;}
+  .log-form.active{display:block;}
+
+  /* ── SETTINGS ── */
+  .setting-row{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:10px;}
+  .setting-row:last-child{margin-bottom:0;}
+  .setting-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;}
+  .setting-name{font-size:14px;font-weight:500;color:var(--text);}
+  .setting-desc{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.4;}
+  .setting-val{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;color:var(--accent);white-space:nowrap;margin-left:10px;}
+  input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;height:28px;}
+
+  /* ── HISTORY ── */
+  .entry-card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:13px 14px;margin-bottom:10px;display:flex;align-items:center;gap:12px;}
+  .entry-card:last-child{margin-bottom:0;}
+  .entry-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+  .entry-icon.ride{background:rgba(249,115,22,.15);}
+  .entry-icon.refuel{background:rgba(34,197,94,.15);}
+  .entry-main{flex:1;min-width:0;}
+  .entry-type{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+  .entry-type.ride{color:var(--accent);}
+  .entry-type.refuel{color:var(--green);}
+  .entry-detail{font-size:12px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .entry-right{text-align:right;flex-shrink:0;}
+  .entry-date{font-size:11px;color:var(--muted);}
+  .entry-val{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;color:var(--accent);margin-top:2px;}
+  .entry-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:4px;border-radius:6px;transition:color .2s;line-height:1;}
+  .entry-del:active{color:var(--red);}
+
+  /* ── EXPENSES ── */
+  .exp-period-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:16px;}
+  .exp-ptab{padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:13px;text-transform:uppercase;letter-spacing:1px;cursor:pointer;font-family:'Barlow Condensed',sans-serif;font-weight:700;text-align:center;transition:all .15s;}
+  .exp-ptab:active{opacity:.8;}
+  .exp-ptab.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .exp-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .exp-nav-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);width:38px;height:38px;border-radius:10px;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;}
+  .exp-nav-btn:active{border-color:var(--accent);color:var(--accent);}
+  .exp-period-label{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;letter-spacing:1px;text-align:center;}
+  .exp-summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+  .exp-stat{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center;position:relative;overflow:hidden;}
+  .exp-stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+  .exp-stat.s-orange::before{background:var(--accent);}
+  .exp-stat.s-green::before{background:var(--green);}
+  .exp-stat.s-blue::before{background:#6366f1;}
+  .exp-stat.s-yellow::before{background:var(--yellow);}
+  .exp-stat-val{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:700;margin-top:2px;}
+  .exp-stat.s-orange .exp-stat-val{color:var(--accent);}
+  .exp-stat.s-green .exp-stat-val{color:var(--green);}
+  .exp-stat.s-blue .exp-stat-val{color:#818cf8;}
+  .exp-stat.s-yellow .exp-stat-val{color:var(--yellow);}
+  .exp-stat-lbl{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:2px;}
+  .exp-chart{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px 12px 12px;margin-bottom:14px;}
+  .exp-chart-title{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:12px;}
+  .exp-bars{display:flex;align-items:flex-end;gap:4px;height:90px;}
+  .exp-bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;}
+  .exp-bar{width:100%;border-radius:4px 4px 0 0;min-height:3px;background:linear-gradient(to top,var(--accent),#fb923c);}
+  .exp-bar.current{background:linear-gradient(to top,var(--green),#4ade80);}
+  .exp-bar-lbl{font-size:8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;text-align:center;}
+  .exp-bar-val{font-size:9px;font-weight:600;color:var(--accent);}
+  .exp-bar-col.current .exp-bar-val{color:var(--green);}
+  .exp-row{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:13px 14px;margin-bottom:8px;}
+  .exp-row:last-child{margin-bottom:0;}
+  .exp-row-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;}
+  .exp-row-label{font-size:14px;font-weight:500;}
+  .exp-row-label.is-current{color:var(--accent);}
+  .badge-now{background:rgba(249,115,22,.15);color:var(--accent);font-size:9px;font-weight:700;padding:2px 7px;border-radius:20px;margin-left:6px;letter-spacing:1px;text-transform:uppercase;font-family:'Barlow Condensed',sans-serif;}
+  .exp-row-cost{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;color:var(--accent);}
+  .exp-row-meta{display:flex;gap:14px;font-size:11px;color:var(--muted);}
+  .mini-bar-wrap{width:100%;height:3px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden;}
+  .mini-bar{height:100%;background:var(--accent);border-radius:2px;transition:width .5s;}
+
+  /* ── MODAL ── */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+  .modal-overlay.open{display:flex;}
+  .modal{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:20px 20px 0 0;padding:24px 22px;width:100%;max-width:500px;
+    padding-bottom:calc(22px + var(--safe-bottom));
+    animation:slideUp .25s ease;
+  }
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .modal-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 18px;}
+  .modal-icon{font-size:28px;margin-bottom:8px;}
+  .modal-title{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;letter-spacing:1px;margin-bottom:6px;}
+  .modal-sub{font-size:13px;color:var(--muted);margin-bottom:18px;line-height:1.6;}
+  .modal-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;}
+  .modal-btns .btn{margin-top:0;}
+
+  /* ── TOAST ── */
+  .toast{position:fixed;bottom:calc(76px + var(--safe-bottom));left:50%;transform:translateX(-50%) translateY(20px);background:rgba(30,33,45,.97);border:1px solid var(--border);color:var(--text);padding:10px 20px;border-radius:30px;font-size:13px;z-index:300;transition:all .3s;opacity:0;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.4);}
+  .toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+
+  /* ── INSTALL BANNER ── */
+  #install-banner{
+    display:none;margin-bottom:14px;background:linear-gradient(135deg,rgba(249,115,22,.15),rgba(249,115,22,.05));
+    border:1px solid rgba(249,115,22,.3);border-radius:14px;padding:14px 16px;
+    flex-direction:column;gap:10px;
+  }
+  #install-banner.visible{display:flex;}
+  .install-banner-top{display:flex;align-items:center;gap:10px;}
+  .install-banner-text strong{display:block;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;}
+  .install-banner-text span{font-size:12px;color:var(--muted);}
+  .install-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .install-now-btn{padding:10px;border-radius:10px;background:var(--accent);border:none;color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:1px;cursor:pointer;text-transform:uppercase;}
+  .install-dismiss-btn{padding:10px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);color:var(--muted);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;cursor:pointer;}
+
+  /* ── UTILS ── */
+  .c-green{color:var(--green);}.c-yellow{color:var(--yellow);}.c-red{color:var(--red);}.c-orange{color:var(--accent);}
+  .section-gap{margin-top:14px;}
+  ::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:var(--bg);}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<!-- MODALS (bottom sheets on mobile) -->
+<div class="modal-overlay" id="modal-setfuel" onclick="handleOverlayClick(event,'modal-setfuel')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-icon">⛽</div>
+    <div class="modal-title">Set Current Fuel Level</div>
+    <div class="modal-sub">Enter the exact litres currently in your tank.</div>
+    <div class="field"><label>Current Fuel (Litres)</label><input type="number" id="modal-fuel-val" placeholder="e.g. 4.8" min="0" step="0.1" inputmode="decimal"></div>
+    <div class="modal-btns" style="margin-top:14px;">
+      <button class="btn btn-primary" onclick="applySetFuel()">Confirm</button>
+      <button class="btn btn-cancel" onclick="closeModal('modal-setfuel')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-delete" onclick="handleOverlayClick(event,'modal-delete')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-icon">🗑</div>
+    <div class="modal-title">Delete Entry?</div>
+    <div class="modal-sub" id="modal-delete-sub">This entry will be removed and all values recalculated.</div>
+    <div class="modal-btns">
+      <button class="btn btn-confirm-danger" onclick="confirmDelete()">Yes, Delete</button>
+      <button class="btn btn-cancel" onclick="closeModal('modal-delete')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-reset" onclick="handleOverlayClick(event,'modal-reset')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-icon">⚠️</div>
+    <div class="modal-title">Reset All Data?</div>
+    <div class="modal-sub">This will permanently erase all rides, refuels, and settings. Cannot be undone.</div>
+    <div class="modal-btns">
+      <button class="btn btn-confirm-danger" onclick="confirmReset()">Yes, Reset</button>
+      <button class="btn btn-cancel" onclick="closeModal('modal-reset')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-export" onclick="handleOverlayClick(event,'modal-export')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-icon">📋</div>
+    <div class="modal-title">Export Your Data</div>
+    <div class="modal-sub">Copy the JSON below to back up your tracker data.</div>
+    <textarea id="export-textarea" readonly style="width:100%;height:120px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:11px;padding:10px;font-family:monospace;resize:none;outline:none;"></textarea>
+    <div style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <button class="btn btn-primary" onclick="copyExportData()" style="margin-top:0">📋 Copy</button>
+      <button class="btn btn-cancel" onclick="closeModal('modal-export')" style="margin-top:0">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="bike-id">
+    <div class="bike-icon">🏍</div>
+    <div>
+      <div class="bike-name">PULSAR 150</div>
+      <div class="bike-sub">Fuel Tracker</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="header-stats">
+      <div class="hstat"><div class="hstat-val" id="h-eff">—</div><div class="hstat-lbl">km/L</div></div>
+      <div class="hstat"><div class="hstat-val" id="h-range">—</div><div class="hstat-lbl">range</div></div>
+    </div>
+    <button id="install-btn" onclick="triggerInstall()">📲 Install</button>
+  </div>
+</header>
+
+<!-- MAIN CONTENT -->
+<main>
+
+  <!-- ── DASHBOARD ── -->
+  <div id="tab-dashboard" class="tab-content active">
+
+    <!-- Install banner -->
+    <div id="install-banner">
+      <div class="install-banner-top">
+        <div style="font-size:28px">📲</div>
+        <div class="install-banner-text">
+          <strong>Add to Home Screen</strong>
+          <span>Install this app for quick access, just like a native app</span>
+        </div>
+      </div>
+      <div class="install-actions">
+        <button class="install-now-btn" onclick="triggerInstall()">Install Now</button>
+        <button class="install-dismiss-btn" onclick="dismissInstall()">Not Now</button>
+      </div>
+    </div>
+
+    <div class="alert-banner blue" id="alert-banner">
+      <div class="alert-icon">🏍</div>
+      <div class="alert-text">
+        <strong id="alert-title">Pulsar 150 Tracker Ready</strong>
+        <span id="alert-sub">Set your fuel level or log a refuel to begin</span>
+      </div>
+    </div>
+
+    <div class="gauge-section">
+      <div class="gauge-header">
+        <div>
+          <div class="gauge-title">Current Fuel Level</div>
+          <div class="fuel-pct-big" id="fuel-pct-display">—<span>%</span></div>
+        </div>
+        <div class="gauge-right">
+          <div class="gauge-litres" id="fuel-litres-display">— L</div>
+          <div class="gauge-litres-sub">/ <span id="tank-cap-display">12</span> L tank</div>
+          <button class="set-fuel-btn" onclick="openModal('modal-setfuel')">✏ Set Fuel Level</button>
+        </div>
+      </div>
+      <div class="gauge-bar-wrap">
+        <div class="gauge-bar-fill" id="gauge-fill" style="width:0%;background:var(--muted)"></div>
+        <div class="refuel-marker" id="refuel-marker" style="left:25%"><div class="refuel-marker-label">REFUEL</div></div>
+      </div>
+      <div class="gauge-ticks"><span>E</span><span>¼</span><span>½</span><span>¾</span><span>F</span></div>
+      <div class="gauge-bottom">
+        <div class="gstat"><div class="gstat-val c-orange" id="dash-range">—</div><div class="gstat-lbl">Est. km</div></div>
+        <div class="gstat"><div class="gstat-val c-green" id="dash-eff">—</div><div class="gstat-lbl">km/L avg</div></div>
+        <div class="gstat"><div class="gstat-val c-yellow" id="dash-km-since">0</div><div class="gstat-lbl">km since</div></div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Cost</div>
+        <div class="cost-grid">
+          <div class="cost-box"><div class="cost-val" id="cost-total">₹0</div><div class="cost-lbl">Total</div></div>
+          <div class="cost-box"><div class="cost-val" id="cost-per-km">—</div><div class="cost-lbl">₹/km</div></div>
+          <div class="cost-box"><div class="cost-val" id="cost-last-fill">—</div><div class="cost-lbl">Last fill</div></div>
+          <div class="cost-box"><div class="cost-val" id="cost-avg-fill">—</div><div class="cost-lbl">Avg fill</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Totals</div>
+        <div class="odo-strip"><div class="odo-lbl">Total km</div><div class="odo-val" id="total-km">0</div></div>
+        <div class="odo-strip"><div class="odo-lbl">Litres used</div><div class="odo-val" id="total-litres">0 L</div></div>
+        <div class="odo-strip"><div class="odo-lbl">Rides</div><div class="odo-val" id="total-rides">0</div></div>
+        <div class="odo-strip"><div class="odo-lbl">Refuels</div><div class="odo-val" id="total-refuels">0</div></div>
+      </div>
+    </div>
+
+    <div class="card section-gap">
+      <div class="card-title">Efficiency Per Fill-up</div>
+      <div class="graph-wrap" id="eff-graph">
+        <div style="width:100%;text-align:center;color:var(--muted);font-size:12px;padding-top:28px;">Log 2+ refuels to see trend</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── LOG ENTRY ── -->
+  <div id="tab-log" class="tab-content">
+    <div class="log-switcher">
+      <div class="log-sw-btn active" onclick="switchLogForm('ride')">🏍 Ride</div>
+      <div class="log-sw-btn" onclick="switchLogForm('refuel')">⛽ Refuel</div>
+    </div>
+
+    <!-- Ride form -->
+    <div class="log-form active" id="form-ride">
+      <div class="card">
+        <div class="card-title">Log a Ride</div>
+        <div class="field-group">
+          <div class="field"><label>Date</label><input type="date" id="ride-date"></div>
+          <div class="field"><label>Distance (km)</label><input type="number" id="ride-km" placeholder="e.g. 35" min="0" step="0.1" inputmode="decimal"></div>
+          <div class="field"><label>Note (optional)</label><input type="text" id="ride-note" placeholder="e.g. Office commute"></div>
+          <button class="btn btn-primary" onclick="logRide()">🏍 Log Ride</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Refuel form -->
+    <div class="log-form" id="form-refuel">
+      <div class="card">
+        <div class="card-title">Log a Refuel</div>
+        <div class="field-group">
+          <div class="field"><label>Date</label><input type="date" id="refuel-date"></div>
+          <div class="inline-row">
+            <div class="field"><label>Litres Added</label><input type="number" id="refuel-litres" placeholder="e.g. 4.8" min="0" step="0.1" inputmode="decimal"></div>
+            <div class="field"><label>₹ per Litre</label><input type="number" id="refuel-price" placeholder="e.g. 106" min="0" inputmode="decimal"></div>
+          </div>
+          <div class="field">
+            <label>Filled to Full?</label>
+            <select id="refuel-full">
+              <option value="yes">Yes — filled to full</option>
+              <option value="no">No — partial fill</option>
+            </select>
+          </div>
+          <div class="field"><label>Note (optional)</label><input type="text" id="refuel-note" placeholder="e.g. HP petrol pump"></div>
+          <button class="btn btn-primary" onclick="logRefuel()">⛽ Log Refuel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── EXPENSES ── -->
+  <div id="tab-expenses" class="tab-content">
+    <div class="exp-period-tabs">
+      <div class="exp-ptab active" onclick="setExpPeriod('monthly')">Monthly</div>
+      <div class="exp-ptab" onclick="setExpPeriod('quarterly')">Quarterly</div>
+      <div class="exp-ptab" onclick="setExpPeriod('yearly')">Yearly</div>
+    </div>
+    <div class="exp-nav">
+      <button class="exp-nav-btn" onclick="expNav(-1)">&#8592;</button>
+      <div class="exp-period-label" id="exp-period-label">—</div>
+      <button class="exp-nav-btn" onclick="expNav(1)">&#8594;</button>
+    </div>
+    <div class="exp-summary-grid">
+      <div class="exp-stat s-orange"><div class="exp-stat-lbl">Total Spent</div><div class="exp-stat-val" id="exp-total">₹0</div></div>
+      <div class="exp-stat s-green"><div class="exp-stat-lbl">Total km</div><div class="exp-stat-val" id="exp-km">0</div></div>
+      <div class="exp-stat s-blue"><div class="exp-stat-lbl">Litres Filled</div><div class="exp-stat-val" id="exp-litres">0 L</div></div>
+      <div class="exp-stat s-yellow"><div class="exp-stat-lbl">Cost per km</div><div class="exp-stat-val" id="exp-cpkm">—</div></div>
+    </div>
+    <div class="exp-chart">
+      <div class="exp-chart-title" id="exp-chart-title">Spend per period</div>
+      <div class="exp-bars" id="exp-bars"><div style="width:100%;text-align:center;color:var(--muted);font-size:12px;">No refuel data yet</div></div>
+    </div>
+    <div id="exp-breakdown-body"><div class="log-empty" style="text-align:center;padding:30px;color:var(--muted);font-size:13px;">No data yet. Log some refuels to see expense breakdown.</div></div>
+  </div>
+
+  <!-- ── HISTORY ── -->
+  <div id="tab-history" class="tab-content">
+    <div style="font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:14px;display:flex;align-items:center;gap:8px;">
+      <span style="width:3px;height:12px;background:var(--accent);border-radius:2px;display:inline-block;"></span>
+      All Entries <span id="entry-count" style="font-weight:400;margin-left:4px;"></span>
+    </div>
+    <div id="history-container"><div style="text-align:center;padding:40px 20px;color:var(--muted);font-size:13px;">No entries yet. Start logging rides and refuels.</div></div>
+  </div>
+
+  <!-- ── SETTINGS ── -->
+  <div id="tab-settings" class="tab-content">
+    <div class="card">
+      <div class="card-title">Bike Configuration</div>
+      <div class="setting-row">
+        <div class="setting-top"><div><div class="setting-name">Tank Capacity</div><div class="setting-desc">Total litres your tank holds. Pulsar 150 = 12 L.</div></div><div class="setting-val"><span id="s-tank">12</span> L</div></div>
+        <input type="range" id="s-tank-range" min="8" max="20" step="0.5" value="12" oninput="saveSetting('tank',this.value)">
+      </div>
+      <div class="setting-row">
+        <div class="setting-top"><div><div class="setting-name">Expected Efficiency</div><div class="setting-desc">km per litre used to estimate fuel per ride. Pulsar 150: 45–50 km/L.</div></div><div class="setting-val"><span id="s-eff">47</span> km/L</div></div>
+        <input type="range" id="s-eff-range" min="20" max="80" step="1" value="47" oninput="saveSetting('eff',this.value)">
+      </div>
+      <div class="setting-row">
+        <div class="setting-top"><div><div class="setting-name">Refuel Alert Threshold</div><div class="setting-desc">Show warning banner when fuel drops below this %.</div></div><div class="setting-val"><span id="s-alert">25</span>%</div></div>
+        <input type="range" id="s-alert-range" min="10" max="50" step="5" value="25" oninput="saveSetting('alert',this.value)">
+      </div>
+      <div class="setting-row">
+        <div class="setting-top"><div><div class="setting-name">Default Fuel Price</div><div class="setting-desc">Pre-filled ₹/litre when logging a refuel.</div></div><div class="setting-val">₹<span id="s-price">106</span></div></div>
+        <input type="range" id="s-price-range" min="80" max="140" step="1" value="106" oninput="saveSetting('price',this.value)">
+      </div>
+    </div>
+    <div class="card section-gap">
+      <div class="card-title">Data Management</div>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:4px;">Export a copy of your data, or wipe everything and start fresh.</p>
+      <button class="btn btn-secondary" onclick="openExport()">📤 Export Data</button>
+      <button class="btn btn-danger-outline" onclick="openModal('modal-reset')">🗑 Reset All Data</button>
+    </div>
+    <div class="card section-gap">
+      <div class="card-title">App Info</div>
+      <div class="odo-strip"><div class="odo-lbl">Version</div><div class="odo-val" style="font-size:14px;color:var(--muted)">1.0.0</div></div>
+      <div class="odo-strip"><div class="odo-lbl">Offline Ready</div><div class="odo-val" style="font-size:14px;" id="sw-status">Checking…</div></div>
+      <div class="odo-strip" style="margin-bottom:0"><div class="odo-lbl">Data stored in</div><div class="odo-val" style="font-size:14px;color:var(--muted)">This device</div></div>
+    </div>
+  </div>
+
+</main>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="bnav-item active" onclick="switchTab('dashboard')" id="bnav-dashboard">
+    <div class="bnav-icon">📊</div><div class="bnav-label">Dash</div>
+  </button>
+  <button class="bnav-item" onclick="switchTab('log')" id="bnav-log">
+    <div class="bnav-icon">✏️</div><div class="bnav-label">Log</div>
+  </button>
+  <button class="bnav-item" onclick="switchTab('expenses')" id="bnav-expenses">
+    <div class="bnav-icon">💰</div><div class="bnav-label">Expenses</div>
+  </button>
+  <button class="bnav-item" onclick="switchTab('history')" id="bnav-history">
+    <div class="bnav-icon">📋</div><div class="bnav-label">History</div>
+  </button>
+  <button class="bnav-item" onclick="switchTab('settings')" id="bnav-settings">
+    <div class="bnav-icon">⚙️</div><div class="bnav-label">Settings</div>
+  </button>
+</nav>
+
+<script>
+// ═══ STATE ═══
+const DEFAULT={tank:12,expectedEff:47,alertPct:25,fuelPrice:106,currentFuel:null,entries:[],totalKmSinceRefuel:0};
+let S={...DEFAULT};
+let pendingDeleteId=null;
+let expPeriod='monthly';
+let expOffset=0;
+let deferredInstallPrompt=null;
+
+function save(){try{localStorage.setItem('pulsar_v2',JSON.stringify(S));}catch(e){}}
+function load(){try{const d=localStorage.getItem('pulsar_v2');if(d)S={...DEFAULT,...JSON.parse(d)};}catch(e){}}
+
+// ═══ TOAST ═══
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2400);}
+
+// ═══ MODALS ═══
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+function handleOverlayClick(e,id){if(e.target===document.getElementById(id))closeModal(id);}
+
+// ═══ TABS ═══
+const TABS=['dashboard','log','expenses','history','settings'];
+function switchTab(name){
+  TABS.forEach(t=>{
+    document.getElementById('tab-'+t).classList.toggle('active',t===name);
+    document.getElementById('bnav-'+t).classList.toggle('active',t===name);
+  });
+  if(name==='dashboard')renderDashboard();
+  if(name==='history')renderHistory();
+  if(name==='expenses')renderExpenses();
+  window.scrollTo(0,0);
+}
+
+// ═══ LOG FORM SWITCHER ═══
+function switchLogForm(type){
+  document.querySelectorAll('.log-sw-btn').forEach((b,i)=>b.classList.toggle('active',['ride','refuel'][i]===type));
+  document.getElementById('form-ride').classList.toggle('active',type==='ride');
+  document.getElementById('form-refuel').classList.toggle('active',type==='refuel');
+}
+
+// ═══ SET FUEL ═══
+function applySetFuel(){
+  const v=parseFloat(document.getElementById('modal-fuel-val').value);
+  if(isNaN(v)||v<0){toast('⚠ Enter a valid amount.');return;}
+  if(v>S.tank){toast(`⚠ Exceeds tank capacity (${S.tank} L).`);return;}
+  S.currentFuel=+v.toFixed(2);save();closeModal('modal-setfuel');renderDashboard();toast('✅ Fuel level updated');
+}
+
+// ═══ LOG RIDE ═══
+function logRide(){
+  const km=parseFloat(document.getElementById('ride-km').value);
+  const date=document.getElementById('ride-date').value;
+  const note=document.getElementById('ride-note').value.trim();
+  if(!km||km<=0){toast('⚠ Enter a valid distance.');return;}
+  if(!date){toast('⚠ Select a date.');return;}
+  if(S.currentFuel===null){toast('⚠ Set your fuel level first (Dashboard → ✏ Set Fuel Level).');return;}
+  const fuelUsed=+(km/S.expectedEff).toFixed(3);
+  S.currentFuel=+Math.max(0,S.currentFuel-fuelUsed).toFixed(3);
+  S.totalKmSinceRefuel+=km;
+  S.entries.unshift({type:'ride',date,km,fuelUsed,note,id:Date.now()});
+  save();
+  document.getElementById('ride-km').value='';
+  document.getElementById('ride-note').value='';
+  toast('✅ Ride logged');
+  switchTab('dashboard');
+}
+
+// ═══ LOG REFUEL ═══
+function logRefuel(){
+  const litres=parseFloat(document.getElementById('refuel-litres').value);
+  const priceInput=parseFloat(document.getElementById('refuel-price').value);
+  const price=isNaN(priceInput)?S.fuelPrice:priceInput;
+  const full=document.getElementById('refuel-full').value;
+  const date=document.getElementById('refuel-date').value;
+  const note=document.getElementById('refuel-note').value.trim();
+  if(!litres||litres<=0){toast('⚠ Enter litres added.');return;}
+  if(!date){toast('⚠ Select a date.');return;}
+  if(litres>S.tank){toast(`⚠ ${litres}L exceeds tank capacity (${S.tank}L).`);return;}
+  const cost=+(litres*price).toFixed(2);
+  if(full==='yes'){S.currentFuel=S.tank;}
+  else{const base=S.currentFuel!==null?S.currentFuel:0;S.currentFuel=+Math.min(S.tank,base+litres).toFixed(3);}
+  S.totalKmSinceRefuel=0;
+  S.entries.unshift({type:'refuel',date,litres,pricePerL:price,cost,full,note,id:Date.now()});
+  save();
+  document.getElementById('refuel-litres').value='';
+  document.getElementById('refuel-price').value='';
+  document.getElementById('refuel-note').value='';
+  toast('✅ Refuel logged');
+  switchTab('dashboard');
+}
+
+// ═══ DELETE ═══
+function deleteEntry(id){
+  const entry=S.entries.find(e=>e.id===id);if(!entry)return;
+  pendingDeleteId=id;
+  const label=entry.type==='ride'?`Ride on ${entry.date} — ${entry.km} km`:`Refuel on ${entry.date} — ${entry.litres}L`;
+  document.getElementById('modal-delete-sub').textContent=`"${label}" will be removed and all values recalculated.`;
+  openModal('modal-delete');
+}
+function confirmDelete(){
+  if(!pendingDeleteId)return;
+  S.entries=S.entries.filter(e=>e.id!==pendingDeleteId);pendingDeleteId=null;
+  replayEntries();save();closeModal('modal-delete');renderHistory();renderDashboard();toast('🗑 Entry deleted — values recalculated');
+}
+function replayEntries(){
+  const sorted=[...S.entries].sort((a,b)=>new Date(a.date)-new Date(b.date)||a.id-b.id);
+  let fuel=null,kmSince=0;
+  for(const e of sorted){
+    if(e.type==='refuel'){fuel=e.full==='yes'?S.tank:+Math.min(S.tank,(fuel||0)+e.litres).toFixed(3);kmSince=0;}
+    if(e.type==='ride'){if(fuel!==null)fuel=+Math.max(0,fuel-e.fuelUsed).toFixed(3);kmSince+=e.km;}
+  }
+  S.currentFuel=fuel;S.totalKmSinceRefuel=kmSince;
+}
+
+// ═══ RESET ═══
+function confirmReset(){S={...DEFAULT};save();closeModal('modal-reset');syncSettingsUI();renderDashboard();renderHistory();toast('🗑 All data reset');}
+
+// ═══ EXPORT ═══
+function openExport(){document.getElementById('export-textarea').value=JSON.stringify(S,null,2);openModal('modal-export');}
+function copyExportData(){
+  const ta=document.getElementById('export-textarea');ta.select();
+  try{document.execCommand('copy');toast('📋 Copied!');}
+  catch(e){navigator.clipboard.writeText(ta.value).then(()=>toast('📋 Copied!')).catch(()=>toast('Select text above and copy manually.'));}
+}
+
+// ═══ EXPENSE ENGINE ═══
+function setExpPeriod(p){
+  expPeriod=p;expOffset=0;
+  document.querySelectorAll('.exp-ptab').forEach((el,i)=>el.classList.toggle('active',['monthly','quarterly','yearly'][i]===p));
+  renderExpenses();
+}
+function expNav(dir){expOffset+=dir;renderExpenses();}
+
+function getPeriodRange(period,offset){
+  const now=new Date();
+  if(period==='monthly'){
+    const d=new Date(now.getFullYear(),now.getMonth()+offset,1);
+    const start=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;
+    const end=new Date(d.getFullYear(),d.getMonth()+1,0);
+    const endStr=`${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`;
+    return{start,end:endStr,label:d.toLocaleString('default',{month:'long',year:'numeric'})};
+  }
+  if(period==='quarterly'){
+    const curQ=Math.floor(now.getMonth()/3);
+    const totalQ=now.getFullYear()*4+curQ+offset;
+    const yr=Math.floor(totalQ/4);const q=((totalQ%4)+4)%4;
+    const startM=q*3;const endM=startM+2;
+    const startD=new Date(yr,startM,1);const endD=new Date(yr,endM+1,0);
+    const fmt=d=>d.toLocaleString('default',{month:'short'});
+    const s=`${yr}-${String(startM+1).padStart(2,'0')}-01`;
+    const eStr=`${endD.getFullYear()}-${String(endD.getMonth()+1).padStart(2,'0')}-${String(endD.getDate()).padStart(2,'0')}`;
+    return{start:s,end:eStr,label:`Q${q+1} ${yr} (${fmt(startD)}–${fmt(endD)})`};
+  }
+  const yr=now.getFullYear()+offset;
+  return{start:`${yr}-01-01`,end:`${yr}-12-31`,label:`${yr}`};
+}
+
+function aggregateRange(start,end){
+  const refuels=S.entries.filter(e=>e.type==='refuel'&&e.date>=start&&e.date<=end);
+  const rides=S.entries.filter(e=>e.type==='ride'&&e.date>=start&&e.date<=end);
+  const totalCost=refuels.reduce((s,e)=>s+(e.cost||0),0);
+  const totalLitres=refuels.reduce((s,e)=>s+e.litres,0);
+  const totalKm=rides.reduce((s,e)=>s+e.km,0);
+  return{totalCost,totalLitres,totalKm,fills:refuels.length,costPerKm:totalKm>0?totalCost/totalKm:null};
+}
+
+function shortLabel(period,label){
+  if(period==='monthly'){const p=label.split(' ');return p[0].slice(0,3)+" '"+p[1].slice(2);}
+  if(period==='quarterly'){return label.split(' ').slice(0,2).join(' ');}
+  return label;
+}
+
+function renderExpenses(){
+  const pr=getPeriodRange(expPeriod,expOffset);
+  document.getElementById('exp-period-label').textContent=pr.label;
+  const cur=aggregateRange(pr.start,pr.end);
+  document.getElementById('exp-total').textContent='₹'+Math.round(cur.totalCost);
+  document.getElementById('exp-km').textContent=cur.totalKm.toFixed(0);
+  document.getElementById('exp-litres').textContent=cur.totalLitres.toFixed(1)+' L';
+  document.getElementById('exp-cpkm').textContent=cur.costPerKm?'₹'+cur.costPerKm.toFixed(2):'—';
+
+  const COUNT=expPeriod==='monthly'?6:expPeriod==='quarterly'?6:5;
+  const chart_periods=[];
+  for(let i=-(COUNT-1);i<=0;i++){
+    const p=getPeriodRange(expPeriod,expOffset+i);
+    const d=aggregateRange(p.start,p.end);
+    chart_periods.push({label:p.label,shortLabel:shortLabel(expPeriod,p.label),cost:d.totalCost,isCurrent:i===0});
+  }
+  const maxCost=Math.max(...chart_periods.map(p=>p.cost),1);
+  const barsEl=document.getElementById('exp-bars');
+  if(chart_periods.every(p=>p.cost===0)){
+    barsEl.innerHTML='<div style="width:100%;text-align:center;color:var(--muted);font-size:12px;">No refuel data in this range</div>';
+  }else{
+    barsEl.innerHTML=chart_periods.map(p=>{
+      const h=Math.max(4,Math.round((p.cost/maxCost)*82));
+      return `<div class="exp-bar-col${p.isCurrent?' current':''}">
+        <div class="exp-bar-val">${p.cost>0?'₹'+Math.round(p.cost):''}</div>
+        <div class="exp-bar${p.isCurrent?' current':''}" style="height:${h}px"></div>
+        <div class="exp-bar-lbl">${p.shortLabel}</div>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('exp-chart-title').textContent=expPeriod==='monthly'?'Monthly Spend (last 6)':expPeriod==='quarterly'?'Quarterly Spend (last 6)':'Yearly Spend (last 5)';
+
+  const TABLE_COUNT=expPeriod==='monthly'?12:expPeriod==='quarterly'?8:5;
+  const tPeriods=[];
+  for(let i=-(TABLE_COUNT-1);i<=0;i++){
+    const p=getPeriodRange(expPeriod,expOffset+i);
+    const d=aggregateRange(p.start,p.end);
+    tPeriods.push({...p,...d,isCurrent:i===0});
+  }
+  tPeriods.reverse();
+  const maxForBar=Math.max(...tPeriods.map(p=>p.totalCost),1);
+  const bodyEl=document.getElementById('exp-breakdown-body');
+  const anyData=tPeriods.some(p=>p.totalCost>0||p.totalKm>0);
+  if(!anyData){bodyEl.innerHTML='<div style="text-align:center;padding:30px;color:var(--muted);font-size:13px;">No data yet. Log some refuels to see expense breakdown.</div>';return;}
+  bodyEl.innerHTML=tPeriods.map(p=>`
+    <div class="exp-row">
+      <div class="exp-row-top">
+        <span class="exp-row-label${p.isCurrent?' is-current':''}">${p.label}${p.isCurrent?'<span class="badge-now">Now</span>':''}</span>
+        <span class="exp-row-cost">${p.totalCost>0?'₹'+Math.round(p.totalCost):'—'}</span>
+      </div>
+      <div class="exp-row-meta">
+        <span>${p.totalKm>0?p.totalKm.toFixed(0)+' km':'—'}</span>
+        <span>${p.totalLitres>0?p.totalLitres.toFixed(1)+' L':'—'}</span>
+        <span>${p.costPerKm?'₹'+p.costPerKm.toFixed(2)+'/km':'—'}</span>
+      </div>
+      ${p.totalCost>0?`<div class="mini-bar-wrap"><div class="mini-bar" style="width:${Math.round((p.totalCost/maxForBar)*100)}%"></div></div>`:''}
+    </div>
+  `).join('');
+}
+
+// ═══ RENDER DASHBOARD ═══
+function renderDashboard(){
+  const known=S.currentFuel!==null;
+  const pct=known?Math.round((S.currentFuel/S.tank)*100):null;
+  const range=known?Math.round(S.currentFuel*S.expectedEff):null;
+  let barBg='var(--muted)';
+  if(known){if(pct>50)barBg='linear-gradient(90deg,var(--red) 0%,var(--yellow) 35%,var(--green) 60%)';else if(pct>S.alertPct)barBg='linear-gradient(90deg,var(--red) 0%,var(--yellow) 60%)';else barBg='var(--red)';}
+  document.getElementById('gauge-fill').style.width=(known?pct:0)+'%';
+  document.getElementById('gauge-fill').style.background=barBg;
+  document.getElementById('fuel-pct-display').innerHTML=(known?pct:'—')+'<span>%</span>';
+  document.getElementById('fuel-litres-display').textContent=known?S.currentFuel.toFixed(2)+' L':'— L';
+  document.getElementById('tank-cap-display').textContent=S.tank;
+  document.getElementById('refuel-marker').style.left=S.alertPct+'%';
+  const rides=S.entries.filter(e=>e.type==='ride');
+  const refuels=S.entries.filter(e=>e.type==='refuel');
+  const totalKm=rides.reduce((s,e)=>s+e.km,0);
+  const totalFuelUsed=rides.reduce((s,e)=>s+e.fuelUsed,0);
+  const avgEff=totalFuelUsed>0?(totalKm/totalFuelUsed).toFixed(1):S.expectedEff;
+  document.getElementById('dash-range').textContent=known?range+' km':'—';
+  document.getElementById('dash-eff').textContent=avgEff;
+  document.getElementById('dash-km-since').textContent=S.totalKmSinceRefuel.toFixed(0);
+  document.getElementById('h-eff').textContent=avgEff;
+  document.getElementById('h-range').textContent=known?range:'—';
+  document.getElementById('total-km').textContent=totalKm.toFixed(0);
+  document.getElementById('total-litres').textContent=totalFuelUsed.toFixed(2)+' L';
+  document.getElementById('total-rides').textContent=rides.length;
+  document.getElementById('total-refuels').textContent=refuels.length;
+  const totalCost=refuels.reduce((s,e)=>s+(e.cost||0),0);
+  document.getElementById('cost-total').textContent='₹'+totalCost.toFixed(0);
+  document.getElementById('cost-per-km').textContent=totalKm>0?'₹'+(totalCost/totalKm).toFixed(2):'—';
+  document.getElementById('cost-last-fill').textContent=refuels.length?'₹'+refuels[0].cost.toFixed(0):'—';
+  document.getElementById('cost-avg-fill').textContent=refuels.length?'₹'+(totalCost/refuels.length).toFixed(0):'—';
+  const banner=document.getElementById('alert-banner'),title=document.getElementById('alert-title'),sub=document.getElementById('alert-sub');
+  if(!known){banner.className='alert-banner blue';title.textContent='Set Your Current Fuel Level';sub.textContent='Tap "✏ Set Fuel Level" on the gauge, or log a refuel';}
+  else if(pct<=10){banner.className='alert-banner red';title.textContent='🚨 CRITICAL — Refuel Immediately!';sub.textContent=`Only ${S.currentFuel.toFixed(1)}L left — ~${range} km remaining`;}
+  else if(pct<=S.alertPct){banner.className='alert-banner yellow';title.textContent='⚠ Fuel Low — Refuel Soon';sub.textContent=`${pct}% (${S.currentFuel.toFixed(1)}L) remaining — ~${range} km range`;}
+  else{banner.className='alert-banner green';title.textContent=`Tank ${pct>=85?'is Full':'looks Good'} — ${pct}% remaining`;sub.textContent=`~${range} km range · ${S.currentFuel.toFixed(1)}L in tank`;}
+  renderGraph();
+}
+
+function renderGraph(){
+  const graph=document.getElementById('eff-graph');
+  const sorted=[...S.entries].sort((a,b)=>new Date(a.date)-new Date(b.date)||a.id-b.id);
+  let segs=[],curKm=0;
+  for(const e of sorted){if(e.type==='ride')curKm+=e.km;if(e.type==='refuel'&&curKm>0&&e.litres>0){segs.push({eff:+(curKm/e.litres).toFixed(1),date:e.date});curKm=0;}}
+  if(segs.length<2){graph.innerHTML='<div style="width:100%;text-align:center;color:var(--muted);font-size:12px;padding-top:26px;">Log 2+ refuels to see trend</div>';return;}
+  const maxEff=Math.max(...segs.map(s=>s.eff),60);
+  graph.innerHTML=segs.slice(-10).map(s=>{const h=Math.max(5,Math.round((s.eff/maxEff)*78));const col=s.eff>=45?'var(--green)':s.eff>=35?'var(--yellow)':'var(--red)';return `<div class="bar-col"><div class="bar-num" style="color:${col}">${s.eff}</div><div class="bar-visual" style="height:${h}px;background:${col};opacity:.85"></div><div class="bar-lbl">${s.date.slice(5)}</div></div>`;}).join('');
+}
+
+// ═══ RENDER HISTORY ═══
+function renderHistory(){
+  const c=document.getElementById('history-container');
+  document.getElementById('entry-count').textContent=S.entries.length?`(${S.entries.length})`:'';
+  if(!S.entries.length){c.innerHTML='<div style="text-align:center;padding:40px 20px;color:var(--muted);font-size:13px;">No entries yet.</div>';return;}
+  c.innerHTML=S.entries.map(e=>`
+    <div class="entry-card">
+      <div class="entry-icon ${e.type}">${e.type==='ride'?'🏍':'⛽'}</div>
+      <div class="entry-main">
+        <div class="entry-type ${e.type}">${e.type==='ride'?'Ride':'Refuel'}</div>
+        <div class="entry-detail">${e.type==='ride'?`${e.km} km · ~${e.fuelUsed}L used`:`${e.litres}L @ ₹${e.pricePerL}/L${e.full==='yes'?' · Full':''}`}${e.note?' · '+e.note:''}</div>
+      </div>
+      <div class="entry-right">
+        <div class="entry-date">${e.date}</div>
+        <div class="entry-val">${e.type==='refuel'?'₹'+e.cost.toFixed(0):'—'}</div>
+      </div>
+      <button class="entry-del" onclick="deleteEntry(${e.id})">✕</button>
+    </div>
+  `).join('');
+}
+
+// ═══ SETTINGS ═══
+function saveSetting(key,val){
+  const n=+val;
+  if(key==='tank'){S.tank=n;document.getElementById('s-tank').textContent=n;document.getElementById('refuel-full').options[0].text=`Yes — filled to full (${n} L)`;}
+  if(key==='eff'){S.expectedEff=n;document.getElementById('s-eff').textContent=n;}
+  if(key==='alert'){S.alertPct=n;document.getElementById('s-alert').textContent=n;}
+  if(key==='price'){S.fuelPrice=n;document.getElementById('s-price').textContent=n;}
+  save();renderDashboard();
+}
+function syncSettingsUI(){
+  document.getElementById('s-tank').textContent=S.tank;document.getElementById('s-tank-range').value=S.tank;
+  document.getElementById('s-eff').textContent=S.expectedEff;document.getElementById('s-eff-range').value=S.expectedEff;
+  document.getElementById('s-alert').textContent=S.alertPct;document.getElementById('s-alert-range').value=S.alertPct;
+  document.getElementById('s-price').textContent=S.fuelPrice;document.getElementById('s-price-range').value=S.fuelPrice;
+  document.getElementById('refuel-full').options[0].text=`Yes — filled to full (${S.tank} L)`;
+}
+
+// ═══ PWA INSTALL ═══
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  // show install UI only if not already installed and not dismissed
+  if (!localStorage.getItem('installDismissed')) {
+    document.getElementById('install-banner').classList.add('visible');
+    document.getElementById('install-btn').classList.add('visible');
+  }
+});
+function triggerInstall(){
+  if(deferredInstallPrompt){
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(r=>{
+      if(r.outcome==='accepted'){
+        document.getElementById('install-banner').classList.remove('visible');
+        document.getElementById('install-btn').classList.remove('visible');
+        toast('🎉 App installed! Find it on your home screen.');
+      }
+      deferredInstallPrompt=null;
+    });
+  }
+}
+function dismissInstall(){
+  document.getElementById('install-banner').classList.remove('visible');
+  document.getElementById('install-btn').classList.remove('visible');
+  localStorage.setItem('installDismissed','1');
+}
+window.addEventListener('appinstalled',()=>{
+  document.getElementById('install-banner').classList.remove('visible');
+  document.getElementById('install-btn').classList.remove('visible');
+  toast('🎉 App installed successfully!');
+});
+
+// ═══ SERVICE WORKER ═══
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js').then(reg=>{
+      document.getElementById('sw-status').textContent='✅ Active';
+      document.getElementById('sw-status').style.color='var(--green)';
+    }).catch(()=>{
+      document.getElementById('sw-status').textContent='⚠ Not active';
+      document.getElementById('sw-status').style.color='var(--yellow)';
+    });
+  });
+} else {
+  document.getElementById('sw-status').textContent='Not supported';
+}
+
+// ═══ INIT ═══
+load();syncSettingsUI();
+const today=new Date().toISOString().slice(0,10);
+['ride-date','refuel-date'].forEach(id=>{const el=document.getElementById(id);if(el)el.value=today;});
+renderDashboard();
+</script>
+</body>
+</html>
